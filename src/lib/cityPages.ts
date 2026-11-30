@@ -197,8 +197,10 @@ export function buildCityH1(city: SpaceCity): string {
 
 /**
  * Title names the live ACTIVE count and hourly range (same CityStats as the
- * page). The layout appends " | SoloBeauté", so the returned string is the
- * longest clear candidate that keeps the full title near 32 characters.
+ * page). The layout appends " | SoloBeauté". Taichung keeps the longest
+ * candidate whose full title is at most 32 characters. Taoyuan always uses
+ * 「美業空間時租｜N間 價格」, the same shape as Taichung's rendered title, even
+ * when a price range makes that longer than 32 characters.
  * rateText shows one price when min equals max.
  */
 function liveCountTitle(stats: CityStats): string | null {
@@ -206,10 +208,12 @@ function liveCountTitle(stats: CityStats): string | null {
   const rate = rateText(stats)
   const { short } = stats.city
   const count = stats.count
+  const withSpace = `${short}美業空間時租｜${count}間 ${rate}`
+  if (stats.city.slug === 'taoyuan') return withSpace
   const year = taipeiYear()
   const candidates = [
     `${year} ${short}美業空間時租｜${count}間 時租 ${rate}`,
-    `${short}美業空間時租｜${count}間 ${rate}`,
+    withSpace,
     `${short}美業時租｜${count}間 ${rate}`,
     `${short}時租｜${count}間 ${rate}`,
   ]
