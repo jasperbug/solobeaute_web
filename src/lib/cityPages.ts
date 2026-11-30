@@ -180,18 +180,29 @@ function nearbyCities(stats: CityStats, allStats: CityStats[]): CityStats[] {
 
 // --- metadata ---------------------------------------------------------------
 
+/**
+ * Cities whose document title and meta description name the live ACTIVE count
+ * and hourly range. Taichung started this in PR #41; Taoyuan uses the same
+ * templates. Every other city keeps the year-plus-keyword title.
+ */
+const LIVE_COUNT_META_SLUGS = new Set(['taichung', 'taoyuan'])
+
+export function hasLiveCountMeta(stats: CityStats): boolean {
+  return LIVE_COUNT_META_SLUGS.has(stats.city.slug) && stats.count > 0 && stats.minRate !== null && stats.maxRate !== null
+}
+
 export function buildCityH1(city: SpaceCity): string {
   return `${city.short}美業空間時租`
 }
 
 /**
- * Taichung title names the live ACTIVE count and hourly range (same CityStats
- * as the page). The layout appends " | SoloBeauté", so the returned string is
- * the longest clear candidate that keeps the full title near 32 characters.
- * Other cities keep the year-plus-keyword title.
+ * Title names the live ACTIVE count and hourly range (same CityStats as the
+ * page). The layout appends " | SoloBeauté", so the returned string is the
+ * longest clear candidate that keeps the full title near 32 characters.
+ * rateText shows one price when min equals max.
  */
-function taichungTitle(stats: CityStats): string | null {
-  if (stats.city.slug !== 'taichung' || stats.count === 0 || stats.minRate === null || stats.maxRate === null) return null
+function liveCountTitle(stats: CityStats): string | null {
+  if (!hasLiveCountMeta(stats)) return null
   const rate = rateText(stats)
   const { short } = stats.city
   const count = stats.count
@@ -206,9 +217,9 @@ function taichungTitle(stats: CityStats): string | null {
   return candidates.find((title) => fullLength(title) <= 32) ?? candidates[candidates.length - 1]
 }
 
-/** Taichung meta description: live count + hourly range, about ≤ 80 characters. */
-function taichungDescription(stats: CityStats): string | null {
-  if (stats.city.slug !== 'taichung' || stats.count === 0 || stats.minRate === null || stats.maxRate === null) return null
+/** Meta description: live count, hourly range and districts, about ≤ 80 characters. */
+function liveCountDescription(stats: CityStats): string | null {
+  if (!hasLiveCountMeta(stats)) return null
   const { city, count } = stats
   const rate = rateText(stats)
   const where = stats.districts.map((d) => d.label).join('、')
@@ -225,8 +236,8 @@ function taichungDescription(stats: CityStats): string | null {
 
 /** <title> without the layout's " | SoloBeauté" suffix. */
 export function buildCityTitle(stats: CityStats): string {
-  const taichung = taichungTitle(stats)
-  if (taichung) return taichung
+  const liveCount = liveCountTitle(stats)
+  if (liveCount) return liveCount
   const keywords = cityKeywords(stats)
   // Year first so the title matches 「2026＋城市」 searches (monthly_check.md #5–#11).
   return `${taipeiYear()} ${stats.city.short}美業空間時租｜${keywords.length ? keywords.join('') : '美容'}工作室出租`
@@ -237,8 +248,8 @@ export function buildCityOgTitle(city: SpaceCity): string {
 }
 
 export function buildCityDescription(stats: CityStats): string {
-  const taichung = taichungDescription(stats)
-  if (taichung) return taichung
+  const liveCount = liveCountDescription(stats)
+  if (liveCount) return liveCount
   const { city, count } = stats
   const keywords = cityKeywords(stats)
   const pros = `${(keywords.length ? keywords : ['美睫', '美容']).join('、')}職人`

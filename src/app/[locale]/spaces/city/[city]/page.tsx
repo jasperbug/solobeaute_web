@@ -21,6 +21,7 @@ import {
   buildCityIntro,
   buildCityOgTitle,
   buildCityTitle,
+  hasLiveCountMeta,
   cityPagePath,
   dataDateLabel,
   getCityBySlug,
@@ -79,8 +80,8 @@ export async function generateMetadata({ params }: CityPageProps & { params: { l
   const { stats } = loaded
   const title = isEn ? buildCityTitleEn(stats) : buildCityTitle(stats)
   const description = isEn ? buildCityDescriptionEn(stats) : buildCityDescription(stats)
-  // Taichung's document title already carries the live count and hourly range.
-  const ogTitle = stats.city.slug === 'taichung' && stats.count > 0 && stats.minRate !== null && stats.maxRate !== null
+  // These cities' document titles already carry the live count and hourly range.
+  const ogTitle = hasLiveCountMeta(stats)
     ? `${title} | SoloBeauté`
     : (isEn ? buildCityOgTitleEn(stats.city) : buildCityOgTitle(stats.city))
   const path = cityPagePath(stats.city)
