@@ -1243,7 +1243,7 @@ const BRAND_NOTE_ZH = 'SoloBeauté 是美業空間時租服務，不是化妝品
 const BRAND_NOTE_EN = 'SoloBeauté is an hourly beauty workspace rental service, not a cosmetics or makeup brand; it is not affiliated with Solone and does not sell cosmetics.'
 
 const LASH_OPENING_ZH = '這頁是給美睫師按小時租空間，不是消費者預約接睫毛的店家名單。'
-const LASH_OPENING_EN = 'This page is hourly studio rental for lash artists, not consumer eyelash booking.'
+const LASH_OPENING_EN = 'This page is for lash artists renting space by the hour, not a list of shops for consumer eyelash appointments.'
 
 const LASH_FAQ_ZH: QA = {
   question: '這是預約接睫毛的店家名單嗎？',
@@ -1273,6 +1273,95 @@ function lashDescriptionEn(n: number, hourly: RateStats): string {
   if (n === 0 || hourly.min === null || hourly.max === null) return `${distinction} ${pay}`
   const medianPart = hourly.n >= 2 && hourly.median !== null ? `, median ${money(hourly.median)}` : ''
   return `${distinction} ${plural(n, 'space')}, ${rangeEn(hourly)} per hour${medianPart}. ${pay}`
+}
+
+const LASH_EXTENSION_LABEL = '嫁接睫毛'
+const LASH_CARE_LABEL = '睫毛管理'
+
+/**
+ * Lash-only prose under the stats. Every count, rate, city and minimum-hours
+ * figure is computed from the spaces passed in (the lash filter of
+ * fetchPublicSpaces). Payment is the existing on-site cash rule; there is no
+ * payment field on a space, so that sentence states no count.
+ */
+function lashOverviewBlock(locale: AppLocale, spaces: PublicSpace[], hourly: RateStats, dateLabel: string): TopicBlock {
+  const n = spaces.length
+  const bedN = countWith(spaces, '美容床')
+  const lampN = countWith(spaces, '美容燈')
+  const privateN = spaces.filter((s) => s.spaceType === 'PRIVATE_ROOM').length
+  const curtainN = spaces.filter((s) => s.spaceType === 'CURTAIN_PARTITION').length
+  const extensionN = spaces.filter((s) => s.recommendedServices.includes(LASH_EXTENSION_LABEL)).length
+  const careN = spaces.filter((s) => s.recommendedServices.includes(LASH_CARE_LABEL)).length
+  const hours = minHoursRange(spaces)
+  const withHours = spaces.filter((s) => hasRate(s.minimumHours)).length
+  const citiesZh = n > 0 ? cityListZh(spaces) : ''
+  const citiesEn = n > 0 ? cityListEnOf(spaces) : ''
+  const hasRates = hourly.min !== null && hourly.max !== null
+  const hasMedian = hourly.n >= 2 && hourly.median !== null
+
+  if (locale === 'en') {
+    const paragraphs = [
+      'This is not a list of shops for consumer eyelash appointments. It lists spaces hosts mark as suitable for lash work and rent by the hour to lash artists.',
+    ]
+    if (n === 0) {
+      paragraphs.push(`As of ${dateLabel}, no host on SoloBeauté has marked a space as suitable for lash work.`)
+    } else {
+      let price = `As of ${dateLabel}, SoloBeauté lists ${plural(n, 'space')}`
+      if (hasRates) {
+        price += ` at ${rangeEn(hourly)} per hour`
+        if (hasMedian) price += ` (median ${money(hourly.median)})`
+      }
+      if (citiesEn) price += ` in ${citiesEn}`
+      paragraphs.push(`${price}.`)
+      const lists = (count: number, item: string) => `${count} ${count === 1 ? 'lists' : 'list'} ${item}`
+      const typed = (count: number, singular: string, pluralForm: string) => `${count} ${count === 1 ? 'is' : 'are'} ${count === 1 ? singular : pluralForm}`
+      const labeled = (count: number, what: string) => `${count} ${count === 1 ? 'is' : 'are'} labeled for ${what}`
+      paragraphs.push(
+        `As labeled by the host, ${labeled(extensionN, 'lash extensions')} and ${labeled(careN, 'lash care')}; ${joinEn([
+          lists(bedN, 'a beauty bed'),
+          lists(lampN, 'a beauty lamp'),
+          typed(privateN, 'a private room', 'private rooms'),
+          typed(curtainN, 'a curtained partition', 'curtained partitions'),
+        ])}.`,
+      )
+    }
+    const rent = 'To rent a space, message the host in the App and pay in cash on site. The host sets the minimum hours.'
+    paragraphs.push(
+      n > 0 && hours && withHours > 0
+        ? `${rent} Of the ${plural(withHours, 'space')} that list one, the minimum is ${hours} ${hours === '1' ? 'hour' : 'hours'}.`
+        : rent,
+    )
+    return {
+      id: 'for-lash-artists',
+      title: 'The numbers on this page, and how to rent',
+      note: 'Counts, hourly rates, cities, equipment, service labels and minimum hours are calculated from the same listed spaces as the rest of this page, as labeled by the host.',
+      paragraphs,
+    }
+  }
+
+  const paragraphs = [
+    '這頁不是消費者預約接睫毛的店家名單，列出的是屋主標示適合美睫、可以按小時租給美睫師的空間。',
+  ]
+  if (n === 0) {
+    paragraphs.push(`截至 ${dateLabel}，SoloBeauté 上還沒有屋主標示適合美睫的空間。`)
+  } else {
+    const parts = [`截至 ${dateLabel}，SoloBeauté 上有 ${n} 間`]
+    if (hasRates) parts.push(`時租 ${rangeZh(hourly)}`)
+    if (hasMedian) parts.push(`中位數 ${money(hourly.median)}`)
+    if (citiesZh) parts.push(`分布${citiesZh}`)
+    paragraphs.push(`${parts.join('，')}。`)
+    paragraphs.push(
+      `以屋主標示為準，${extensionN} 間標示嫁接睫毛、${careN} 間標示睫毛管理；${bedN} 間列出美容床、${lampN} 間列出美容燈、${privateN} 間是獨立房間、${curtainN} 間是拉簾隔間。`,
+    )
+  }
+  const rent = '要租空間，在 App 傳訊息給屋主，租金現場付現。最低時數由屋主設定'
+  paragraphs.push(n > 0 && hours && withHours > 0 ? `${rent}，有填最低時數的 ${withHours} 間是 ${hours} 小時。` : `${rent}。`)
+  return {
+    id: 'for-lash-artists',
+    title: '這頁的數字和租用方式',
+    note: '間數、時租、縣市、設備、服務標示和最低時數，都依這頁同一份上架空間計算；服務和設備以屋主標示為準。',
+    paragraphs,
+  }
 }
 
 function buildService(key: ServiceKey, all: PublicSpace[], locale: AppLocale): TopicView {
@@ -1377,6 +1466,7 @@ function buildService(key: ServiceKey, all: PublicSpace[], locale: AppLocale): T
         ],
       })
     }
+    if (key === 'lash') blocks.unshift(lashOverviewBlock(locale, spaces, hourly, dateLabel))
     const extraFaq: QA[] = []
     if (key === 'nail') {
       extraFaq.push({
@@ -1530,6 +1620,7 @@ function buildService(key: ServiceKey, all: PublicSpace[], locale: AppLocale): T
       ],
     })
   }
+  if (key === 'lash') blocks.unshift(lashOverviewBlock(locale, spaces, hourly, dateLabel))
   const extraFaqEn: QA[] = []
   if (key === 'nail') {
     extraFaqEn.push({
